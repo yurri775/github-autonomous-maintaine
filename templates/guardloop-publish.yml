@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: yurri775/github-autonomous-maintainer
+          repository: yurri775/github-autonomous-maintaine
           ref: AUDITED_MAINTAINER_COMMIT
           persist-credentials: false
       - id: validate
@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: yurri775/github-autonomous-maintainer
+          repository: yurri775/github-autonomous-maintaine
           ref: AUDITED_MAINTAINER_COMMIT
           persist-credentials: false
       - run: python3 publish.py

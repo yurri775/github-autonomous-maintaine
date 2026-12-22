@@ -19,7 +19,7 @@ contrôles des tests applicatifs éventuels.
 
 ## Exécuter sur GitHub
 
-1. Créer le dépôt public `yurri775/github-autonomous-maintainer`. Publier les
+1. Utiliser le dépôt public `yurri775/github-autonomous-maintaine`. Publier les
    fichiers sur une branche dédiée et les intégrer après revue humaine.
 2. Dans **Actions**, lancer **Portfolio dry-run** sur la branche par défaut et
    choisir `yurri775/guardloop`. Vérifier l'artefact `maintainer-audit`.
