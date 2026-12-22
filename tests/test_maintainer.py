@@ -11,7 +11,7 @@ from maintainer import (
     patch_for, propose, scheduled_target,
 )
 from model_probe import evaluate
-from publish import BRANCH, publish
+from publish import BRANCH, publication_allowed, publish
 
 README = "# guardloop\n\npython -m venv .venv\n\n" + ANCHOR + " the demo.\n"
 META = dict(full_name=TARGET, visibility="public", private=False, archived=False,
@@ -121,3 +121,24 @@ class MaintainerTests(unittest.TestCase):
         with patch("publish.gh") as writer, self.assertRaises(ValueError):
             publish("b" * 40, lambda _: next(responses), writer)
         writer.assert_not_called()
+
+    def test_only_manual_and_scheduled_events_can_publish_in_guardloop(self):
+        self.assertTrue(publication_allowed(TARGET, "workflow_dispatch"))
+        self.assertTrue(publication_allowed(TARGET, "schedule"))
+        self.assertFalse(publication_allowed(TARGET, "pull_request"))
+        self.assertFalse(publication_allowed("yurri775/other", "schedule"))
+
+    def test_publisher_skips_existing_proposal_branch(self):
+        revision = "a" * 40
+        data = base64.b64encode(README.encode()).decode()
+        blob = {"encoding": "base64", "size": len(README), "content": data}
+        responses = iter([META, {"sha": revision}, [], {"tree": [{"path": "README.md"}]},
+                          blob, META])
+        writes = []
+
+        def fake_write(path, method="GET", body=None):
+            writes.append(method)
+            return [{"ref": "refs/heads/" + BRANCH}]
+
+        self.assertIsNone(publish(revision, lambda _: next(responses), fake_write))
+        self.assertEqual(writes, ["GET"])
