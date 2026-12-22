@@ -71,4 +71,4 @@ def publish(expected, read=api, write=gh):
 if __name__ == "__main__":
     if os.environ.get("GITHUB_REPOSITORY") != TARGET or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
         raise SystemExit("Publication requires a manually triggered workflow in guardloop")
-    print(publish(os.environ["EXPECTED_REVISION"]))
+    print(publish(os.environ["EXPECTED_REVISION"], read=gh))
