@@ -1,0 +1,41 @@
+name: CPU model feasibility
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintainer-model-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event.repository.private == false && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Evaluate the quantized model on CPU
+        env:
+          OLLAMA_IMAGE: ${{ vars.OLLAMA_IMAGE }}
+        run: |
+          [[ "$OLLAMA_IMAGE" =~ ^ollama/ollama@sha256:[0-9a-f]{64}$ ]]
+          docker run -d --name cpu-probe --cpus=4 --memory=8g \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_CONTEXT_LENGTH=2048 \
+            "$OLLAMA_IMAGE"
+          trap 'docker rm -f -v cpu-probe >/dev/null' EXIT
+          timeout 600 docker exec cpu-probe ollama pull qwen2.5-coder:1.5b
+          docker exec cpu-probe ollama list
+          docker network disconnect bridge cpu-probe
+          mkdir -p out
+          python3 model_probe.py --container cpu-probe | tee out/probe.json
+          docker stats --no-stream cpu-probe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: model-probe
+          path: out/
+          retention-days: 1

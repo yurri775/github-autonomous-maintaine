@@ -1,0 +1,6 @@
+[project]
+name = "github-autonomous-maintainer"
+version = "0.1.0"
+description = "Bounded, auditable maintenance for public GitHub repositories"
+requires-python = ">=3.11"
+dependencies = []

@@ -1,0 +1,75 @@
+name: Portfolio dry-run
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Registered target (empty for rotation)
+        type: string
+      resume:
+        description: Explicitly resume after a pause
+        type: boolean
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-audit
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+  audit:
+    if: github.event.repository.private == false && github.ref_name == github.event.repository.default_branch && github.event_name != 'pull_request' && (github.event_name != 'schedule' || vars.MAINTAINER_SCHEDULE == 'enabled')
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Restore recent scheduler state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          runs=$(gh run list --workflow audit.yml --branch "$DEFAULT_BRANCH" --status completed \
+            --limit 10 --json databaseId,event \
+            --jq '.[] | select(.event == "schedule" or .event == "workflow_dispatch") | .databaseId')
+          for run in $runs; do
+            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+              --jq '.artifacts[] | select(.name == "maintainer-audit" and (.expired | not)) | .id')
+            if [[ -n "$artifacts" ]]; then
+              gh run download "$run" -n maintainer-audit -D prior
+              test -f prior/state.json
+              break
+            fi
+          done
+      - name: Audit one repository
+        env:
+          TARGET_REPOSITORY: ${{ inputs.repository }}
+          CADENCE: ${{ vars.MAINTAINER_HOURS || '6' }}
+          RESUME: ${{ inputs.resume }}
+        run: |
+          args=(--output out --hours "$CADENCE" --discover --state prior/state.json)
+          if [[ -n "$TARGET_REPOSITORY" ]]; then args+=(--repository "$TARGET_REPOSITORY"); fi
+          if [[ "$RESUME" == true ]]; then args+=(--resume); fi
+          python3 maintainer.py "${args[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: maintainer-audit
+          path: out/
+          retention-days: 7
