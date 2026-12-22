@@ -47,10 +47,12 @@ Le workflow demande uniquement les permissions `contents: write` et
 `pull-requests: write` dans le job de publication. Il n'appelle aucune
 opération d'approbation ou de fusion.
 
-Après intégration humaine, lancer **Publish guarded maintenance proposal**
-depuis la branche par défaut. Il crée au plus une branche
+Après intégration humaine, **Publish guarded maintenance proposal**
+s'exécute toutes les six heures à la minute 47 UTC. Il peut aussi être lancé
+manuellement depuis la branche par défaut. Il crée au plus une branche
 `maintainer/guardloop-powershell` et ouvre une PR brouillon. Une branche déjà
-présente provoque un arrêt, y compris si un essai précédent a été interrompu.
+présente provoque une sortie sans écriture, y compris si un essai précédent
+a été interrompu.
 Examiner cette branche avant de la supprimer ou de reprendre la PR à la main.
 Les checks d'une PR produite par le jeton natif peuvent nécessiter une
 approbation humaine.

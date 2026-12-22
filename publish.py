@@ -52,7 +52,7 @@ def publish(expected, read=api, write=gh):
         raise ValueError("Repository is ineligible for publication")
     branches = write(f"{endpoint}/git/matching-refs/heads/{BRANCH}")
     if branches:
-        raise ValueError("Proposal branch already exists. Review it before retrying.")
+        return None
     blob = read(f"{endpoint}/contents/README.md?ref={expected}")
     updated = propose(TARGET, base64.b64decode(blob["content"]).decode("utf-8"))
     if updated is None:
@@ -68,7 +68,12 @@ def publish(expected, read=api, write=gh):
     })["html_url"]
 
 
+def publication_allowed(repository, event):
+    return repository == TARGET and event in {"workflow_dispatch", "schedule"}
+
+
 if __name__ == "__main__":
-    if os.environ.get("GITHUB_REPOSITORY") != TARGET or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
-        raise SystemExit("Publication requires a manually triggered workflow in guardloop")
-    print(publish(os.environ["EXPECTED_REVISION"], read=gh))
+    if not publication_allowed(os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_EVENT_NAME")):
+        raise SystemExit("Publication requires a manual or scheduled workflow in guardloop")
+    url = publish(os.environ["EXPECTED_REVISION"], read=gh)
+    print(url or "Proposal branch already exists. No new pull request was created.")

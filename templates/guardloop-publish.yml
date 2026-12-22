@@ -3,6 +3,8 @@
 name: Publish guarded maintenance proposal
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '47 */6 * * *'
 
 permissions:
   contents: read
@@ -28,11 +30,21 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -v
           python3 maintainer.py --repository yurri775/guardloop --output out
-          revision=$(python3 -c 'import json; r=json.load(open("out/report.json")); assert r["status"] == "proposal"; print(r["revision"])')
+          status=$(python3 -c 'import json; print(json.load(open("out/report.json"))["status"])')
+          case "$status" in
+            proposal) ;;
+            audited|cooldown|excluded|paused)
+              printf 'No publication needed (%s).\n' "$status"
+              exit 0
+              ;;
+            *) exit 1 ;;
+          esac
+          revision=$(python3 -c 'import json; print(json.load(open("out/report.json"))["revision"])')
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
           printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
   publish:
     needs: check
+    if: needs.check.outputs.revision != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
